@@ -120,7 +120,7 @@
         const row = document.createElement('div');
         row.className = 'odori-row';
         row.style.cssText = 'display:grid; grid-template-columns:1fr 0.6fr 1.5fr 30px; gap:8px; margin-bottom:8px; align-items:end;';
-        row.innerHTML = `<div class="st-box"><label>面積 (m²)</label><input type="number" class="o_m" placeholder="例:3.5" value="${m}" oninput="calcStairs(); autoSave();"></div><div class="st-box"><label>個数</label><input type="number" class="o_qty" value="${qty}" min="1" oninput="calcStairs(); autoSave();"></div><div class="st-box"><label>メモ</label><input type="text" class="o_memo" placeholder="例:踊り場1F" value="${memo}" oninput="autoSave();"></div><button onclick="this.parentElement.remove(); calcStairs(); autoSave();" style="background:#ef4444; color:white; border:none; border-radius:4px; height:32px; margin-bottom:1px; font-weight:bold;">✕</button>`;
+        row.innerHTML = `<div class="st-box"><label>長さ (m)</label><input type="number" class="o_m" placeholder="例:1.82" step="0.01" value="${m}" oninput="calcStairs(); autoSave();"></div><div class="st-box"><label>本数</label><input type="number" class="o_qty" value="${qty}" min="1" oninput="calcStairs(); autoSave();"></div><div class="st-box"><label>メモ</label><input type="text" class="o_memo" placeholder="例:踊り場1F" value="${memo}" oninput="autoSave();"></div><button onclick="this.parentElement.remove(); calcStairs(); autoSave();" style="background:#ef4444; color:white; border:none; border-radius:4px; height:32px; margin-bottom:1px; font-weight:bold;">✕</button>`;
         list.appendChild(row);
         calcStairs();
     }
@@ -158,16 +158,16 @@
             }
         }
 
-        // 踊り場・その他の面積 → 線形メートルに換算
+        // 踊り場・その他の長さ → そのまま加算
         let odoriM = 0;
         document.querySelectorAll('.odori-row').forEach(r => {
-            const m2  = Number(r.querySelector('.o_m').value)   || 0;
+            const len = Number(r.querySelector('.o_m').value)   || 0;
             const qty = Number(r.querySelector('.o_qty').value)  || 0;
             const mem = r.querySelector('.o_memo').value;
-            if (m2 > 0 && qty > 0 && sheetW > 0) {
-                const partM = (m2 * qty * 1000) / sheetW;
+            if (len > 0 && qty > 0) {
+                const partM = len * qty;
                 odoriM += partM;
-                details.push(`${mem || '踊り場他'}: ${m2}m²×${qty} = ${partM.toFixed(2)}m`);
+                details.push(`${mem || '踊り場他'}: ${len}m×${qty} = ${partM.toFixed(2)}m`);
             }
         });
 
