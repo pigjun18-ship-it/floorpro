@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FloorPro v76</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="home-screen">
+    <div class="app-title">FloorPro v76</div>
+    
+    <button class="mode-btn" onclick="openMode('saves')" style="border-color:#fbbf24; background:#292524;">
+        <span class="mode-icon">📂</span> <div>保存データを開く<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">過去に保存した現場のリスト</span></div>
+    </button>
+    <div style="width:100%; height:1px; background:rgba(255,255,255,0.1); margin: 2px 0;"></div>
+
+    <button class="mode-btn" onclick="openMode('tile')">
+        <span class="mode-icon">🔲</span> <div>タイル・塩ビ 割付<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">1部屋の材料拾い・墨出し</span></div>
+    </button>
+    <button class="mode-btn" onclick="openMode('stairs')">
+        <span class="mode-icon">🪜</span> <div>階段・長尺シート<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">階段の均等割付け・発注計算</span></div>
+    </button>
+    <button class="mode-btn" onclick="openMode('plan')">
+        <span class="mode-icon">📐</span> <div>複数部屋・図面作成<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">廊下と部屋の通し貼りシミュレータ</span></div>
+    </button>
+
+    <button class="mode-btn" onclick="openMode('ninku')" style="border-color:#f43f5e;">
+        <span class="mode-icon">👷‍♂️</span> <div>人工(にんく)＆工期 計算<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">複数材料の合算・カスタム登録対応</span></div>
+    </button>
+    
+    <button class="mode-btn" onclick="openMode('photo')">
+        <span class="mode-icon">📸</span> <div>写真・図面 赤ペンメモ<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">現場写真にサクッと指示書き・保存</span></div>
+    </button>
+
+    <button class="mode-btn" onclick="openMode('tools')" style="border-color:#10b981;">
+        <span class="mode-icon">🧰</span> <div>おまけツール (全7種)<br><span style="font-size:10px; font-weight:normal; color:#94a3b8;">板取り・変形・面積変換・見積もり等</span></div>
+    </button>
+</div>
+
+<div id="app-saves" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">📂 保存された現場データ</span>
+        <div style="width:50px;"></div>
+    </div>
+    
+    <div style="padding: 10px; background: #1e293b; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; border-bottom: 2px solid #334155;">
+        <button onclick="exportData()" style="background:#10b981; color:white; border:none; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.2);">
+            💾 バックアップ
+        </button>
+        <label style="background:#3b82f6; color:white; border:none; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.2);">
+            📂 復元(読込)
+            <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(event)">
+        </label>
+        <button onclick="clearAllData()" style="background:#ef4444; color:white; border:none; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.2);">
+            🗑 容量を空ける
+        </button>
+    </div>
+
+    <div class="scroll-ui" id="saves-list"></div>
+</div>
+
+<div id="app-ninku" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">👷‍♂️ 人工＆工期 計算</span>
+        <button class="save-btn-top" onclick="saveProject('ninku')">💾 保存</button>
+    </div>
+    <div class="scroll-ui">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <div style="font-weight:bold; color:#1e293b; font-size:14px;">📝 現場の材料リスト</div>
+            <button onclick="addNinkuRow()" style="background:#10b981; color:white; border:none; border-radius:4px; padding:6px 12px; font-size:12px; font-weight:bold; box-shadow:0 2px 4px rgba(0,0,0,0.1);">➕ 材料を追加</button>
+        </div>
+
+        <div id="ninku-list"></div>
+
+        <div class="card" style="margin-top:10px; border:2px solid #38bdf8;">
+            <h3 class="card-title" style="border-bottom:none; margin-bottom:5px;">👥 トータル工期 計算</h3>
+            <div class="grid-2" style="align-items:center;">
+                <div class="st-box">
+                    <label>投入する人数 (人)</label>
+                    <input type="number" id="n_workers" value="1" min="1" oninput="calcNinkuTotal(); autoSave();">
+                </div>
+                <div style="text-align:right; font-size:12px; color:#64748b;">
+                    総面積: <span id="n_total_area" style="font-weight:bold; color:#1e293b; font-size:16px;">0</span> m²
+                </div>
+            </div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div class="res-row">
+                    <span>👥 必要な総人工</span>
+                    <div><span class="res-val" id="res_n_total">0.0</span><span class="res-unit">人工</span></div>
+                </div>
+                <div class="res-row" style="border:none; padding-bottom:0;">
+                    <span style="font-size:13px; color:#cbd5e1;">カレンダー上の工期 <span style="font-size:10px;">(<span id="n_lbl_workers">1</span>人で入った場合)</span></span>
+                    <div><span class="res-val" id="res_n_days" style="color:#facc15;">0.0</span><span class="res-unit">日</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:20px; background:#e2e8f0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="togglePresetManager()">
+                <div style="font-size:14px; font-weight:bold; color:#334155;">⚙️ 自分専用リストを編集 (追加/削除)</div>
+                <div id="preset-toggle-icon" style="font-size:16px;">▼</div>
+            </div>
+            <div id="preset-manager" style="display:none; margin-top:15px; border-top:1px solid #cbd5e1; padding-top:15px;">
+                <div style="display:grid; grid-template-columns:1fr 80px 50px; gap:5px; margin-bottom:10px;">
+                    <input type="text" id="new_pm_name" placeholder="材料名 (例: ダイノック)" style="font-size:13px;">
+                    <input type="number" id="new_pm_pace" placeholder="m²/日" style="font-size:13px;">
+                    <button onclick="addCustomPreset()" style="background:#3b82f6; color:white; border:none; border-radius:4px; font-weight:bold; font-size:12px;">追加</button>
+                </div>
+                <div id="custom-preset-list" style="display:flex; flex-direction:column; gap:5px;"></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="app-photo" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">📸 赤ペンメモ</span>
+        <button class="save-btn-top" onclick="savePhotoMemo()">保存</button>
+    </div>
+    <div class="photo-tools">
+        <label class="file-upload-lbl">
+            📁 写真を開く
+            <input type="file" id="photo-upload" accept="image/*" style="display:none;">
+        </label>
+        <div style="width:10px;"></div>
+        <div class="color-btn color-active" style="background:#ef4444;" onclick="setPenColor('#ef4444', this)"></div>
+        <div class="color-btn" style="background:#facc15;" onclick="setPenColor('#facc15', this)"></div>
+        <div class="color-btn" style="background:#3b82f6;" onclick="setPenColor('#3b82f6', this)"></div>
+        <div class="color-btn" style="background:#ffffff;" onclick="setPenColor('#ffffff', this)"></div>
+        <button onclick="clearPen()" style="margin-left:auto; background:transparent; border:1px solid #64748b; color:white; border-radius:4px; padding:4px 8px; font-size:10px;">クリア</button>
+    </div>
+    <div id="photo-wrap">
+        <canvas id="photo-cvs"></canvas>
+    </div>
+    <div style="text-align:center; padding:5px; background:#0f172a; color:#94a3b8; font-size:10px;">指で直接書き込めます</div>
+</div>
+
+<div id="app-tile" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">タイル割付モード</span>
+        <button class="save-btn-top" onclick="saveProject('tile')">💾 保存</button>
+    </div>
+    <div id="ui">
+        <div class="input-row">
+            <div class="box"><label>部屋 幅</label><input type="number" id="rw" value="4530"></div>
+            <div class="box"><label>部屋 奥</label><input type="number" id="rh" value="3340"></div>
+            <div class="box"><label>タイルW</label><input type="number" id="tw" value="600"></div>
+            <div class="box"><label>タイルH</label><input type="number" id="th" value="150"></div>
+            <div class="box"><label>目地</label><input type="number" id="mj" value="0"></div>
+        </div>
+        <div class="btn-group"><button class="btn btn-sub" id="toggleDetailBtn" style="background:#0f172a;">🛠 現場設定 (ロス率・巾木・L字柱) 開く</button></div>
+        <div id="detail-panel">
+            <div class="box"><label>ロス(%)</label><input type="number" id="loss" value="5"></div>
+            <div class="box"><label>床 入数/箱</label><input type="number" id="box" value="20"></div>
+            <div class="box"><label>巾木 高</label><input type="number" id="h_h" value="60"></div>
+            <div class="box"><label>巾木 m/箱</label><input type="number" id="h_box" value="25"></div>
+            <div class="box"><label>ドア開口</label><input type="number" id="door" value="800"></div>
+            <div class="box"><label>柱欠 幅</label><input type="number" id="cw" value="0"></div>
+            <div class="box"><label>柱欠 奥</label><input type="number" id="ch" value="0"></div>
+        </div>
+        <div class="input-row" id="custom-row" style="display:none; grid-template-columns: 1fr; padding-top:2px;">
+            <div class="box" style="flex-direction:row; align-items:center; justify-content:center; gap:10px;">
+                <label style="margin:0; font-size:10px; color:#b91c1c;">任意のずらし幅(mm) ＞</label>
+                <input type="number" id="customShift" value="150" style="width:100px;">
+            </div>
+        </div>
+        <div class="btn-group" style="border-top:1px solid #eee; padding-top:4px">
+            <button class="btn" id="x-wari">幅:芯割</button> <button class="btn" id="x-matagi">幅:またぎ</button>
+            <button class="btn" id="y-wari">奥:芯割</button> <button class="btn" id="y-matagi">奥:またぎ</button>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-sub" id="modeBtn">市松/流し</button> <button class="btn btn-sub" id="shiftBtn">1/2(馬)</button>
+            <button class="btn btn-sub" id="herringBtn">ヘリンボーン</button> <button class="btn btn-sub" id="chevronBtn">フレンチH</button>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-sub" id="copyBtn" style="border:1px solid #cbd5e1;">結果コピー</button>
+            <button class="btn btn-sub" id="saveBtn" style="border:1px solid #cbd5e1;">画像保存</button>
+            <button class="btn btn-sub" id="resetBtn" style="background:#ef4444;">リセット</button>
+        </div>
+    </div>
+    <div id="canvas-wrap"><canvas id="cvs"></canvas></div>
+    <div id="info">
+        <div class="info-row"><span>面積: <b><span id="area">0</span></b>㎡</span> <span><b><span id="total">0</span></b>枚 (<b><span id="boxCount">0</span></b>箱)</span></div>
+        <div class="info-row"><span>巾木(H<span id="hh_label">60</span>): <b><span id="perimeter">0</span></b>m (<b><span id="hb_count">0</span></b>箱/糊:<b><span id="bond_h">0</span></b>kg)</span> <span>床糊: 約<b><span id="bond">0</span></b> kg</span></div>
+        <div class="info-row sumi-row">
+            <div style="font-size:12px; color:#cbd5e1;">📍 基準墨(十字) を打つ寸法</div>
+            <div style="display:flex; width:100%; justify-content:space-between; font-size:13px; padding:0 10px; box-sizing:border-box;">
+                <span>↔ 縦墨: 左壁から <b><span id="sumiX">0</span></b> mm</span> <span style="color:#94a3b8;">(右から <span id="sumiX_r">0</span>)</span>
+            </div>
+            <div style="display:flex; width:100%; justify-content:space-between; font-size:13px; padding:0 10px; box-sizing:border-box;">
+                <span>↕ 横墨: 奥壁から <b><span id="sumiY">0</span></b> mm</span> <span style="color:#94a3b8;">(手前から <span id="sumiY_b">0</span>)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="app-stairs" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">階段・長尺シート 計算</span>
+        <div style="display:flex; gap:5px;"><button class="home-btn" id="stairsCopyBtn" style="border-color:#38bdf8; color:#38bdf8;">コピー</button><button class="save-btn-top" onclick="saveProject('stairs')">💾 保存</button></div>
+    </div>
+    <div class="scroll-ui" id="stairs-ui">
+        <div class="card">
+            <h3 class="card-title">📐 階段の寸法</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>階段の幅 (mm)</label><input type="number" id="s_width" value="900" oninput="calcStairs()"></div>
+                <div class="st-box"><label>段数 (段)</label><input type="number" id="s_steps" value="13" oninput="calcStairs()"></div>
+                <div class="st-box"><label>踏み面 [平場] (mm)</label><input type="number" id="s_tread" value="250" oninput="calcStairs()"></div>
+                <div class="st-box"><label>蹴込み [立ち上がり] (mm)</label><input type="number" id="s_riser" value="200" oninput="calcStairs()"></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3 class="card-title">📦 材料の設定</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>長尺シートの幅 (mm)</label><input type="number" id="s_sheet" value="1820" oninput="calcStairs()"></div>
+                <div class="st-box"><label>ノンスリップ定尺 (mm)</label><input type="number" id="s_nose" value="2000" oninput="calcStairs()"></div>
+                <div class="st-box" style="grid-column: span 2;"><label>シートの取り方</label><select id="s_cut_mode" onchange="calcStairs()"><option value="nagate">長手取り (木目を横に流す)</option><option value="yoko">横取り (巾から階段幅を取る)</option></select></div>
+            </div>
+        </div>
+        <div class="card">
+            <h3 class="card-title">📏 ササラ巾木の設定（経験則）</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>1枚で取れる段数 (片側)</label><input type="number" id="s_sasara_steps" value="3" oninput="calcStairs()"></div>
+                <div class="st-box"><label>1枚からの取り数</label><select id="s_sasara_strips" onchange="calcStairs()"><option value="1">1本取り (そのまま)</option><option value="2">2本取り (縦に半分に割る)</option></select></div>
+            </div>
+        </div>
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 10px;">
+                <h3 class="card-title" style="border:none; padding:0; margin:0;">🔲 踊り場・その他（任意）</h3>
+                <button onclick="addOdori()" style="background:#10b981; color:white; border:none; border-radius:4px; padding:6px 12px; font-size:12px; font-weight:bold;">➕ 追加</button>
+            </div>
+            <div id="odori-list"></div>
+        </div>
+        <div class="result-card">
+            <div class="res-row"><span>🔲 長尺シート 合計</span><div><span class="res-val" id="res_sheet">0.0</span><span class="res-unit" id="res_sheet_unit">m</span></div></div>
+            <div class="res-row" style="font-size:11px; color:#cbd5e1; border:none; padding-top:0; line-height:1.4;"><span id="res_sheet_detail"></span></div>
+            <div class="res-row"><span>🛑 ノンスリップ(定尺)</span><div><span class="res-val" id="res_nose">0</span><span class="res-unit">本</span></div></div>
+            <div class="res-row"><span>📏 ササラ巾木 (定尺)</span><div><span class="res-val" id="res_sasara">0</span><span class="res-unit">枚</span></div></div>
+        </div>
+    </div>
+</div>
+
+<div id="app-plan" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">間取り・通し貼り</span>
+        <button class="save-btn-top" onclick="saveProject('plan')">💾 保存</button>
+    </div>
+    <div id="plan-ui">
+        <div class="input-row" style="grid-template-columns: repeat(4, 1fr);">
+            <div class="box"><label>タイルW</label><input type="number" id="p_tw" value="600" oninput="drawPlan()"></div>
+            <div class="box"><label>タイルH</label><input type="number" id="p_th" value="150" oninput="drawPlan()"></div>
+            <div class="box"><label>目地</label><input type="number" id="p_mj" value="0" oninput="drawPlan()"></div>
+            <div class="box"><label>壁厚 (mm)</label><input type="number" id="p_wall" value="130" oninput="drawPlan()"></div>
+        </div>
+        <div class="btn-group" style="margin-top:2px;">
+            <button class="btn" id="p-btn-add" style="background:#10b981;">➕ 部屋を追加</button> <button class="btn btn-sub" id="p-btn-del" style="background:#ef4444;">🗑 選択削除</button>
+        </div>
+        <div class="btn-group" style="margin-top:2px;">
+            <button class="btn btn-active" id="p-btn-mode-room">✋ 部屋を移動・結合</button> <button class="btn btn-sub" id="p-btn-mode-grid" style="background:#475569;">📏 基準墨を動かす</button>
+        </div>
+        <div class="btn-group" style="margin-top:2px;">
+            <button class="btn btn-sub" id="p-btn-x-wari">選択枠 幅:割</button> <button class="btn btn-sub" id="p-btn-x-matagi">幅:またぎ</button>
+            <button class="btn btn-sub" id="p-btn-y-wari">選択枠 奥:割</button> <button class="btn btn-sub" id="p-btn-y-matagi">奥:またぎ</button>
+        </div>
+    </div>
+    <div id="plan-canvas-wrap"><canvas id="plan-cvs"></canvas></div>
+</div>
+
+<div id="app-tools" class="app-container">
+    <div class="top-bar">
+        <button class="home-btn" onclick="goHome()">🏠 戻る</button>
+        <span class="mode-title">🧰 おまけツール</span>
+        <div style="width:50px;"></div>
+    </div>
+    <div class="scroll-ui">
+
+        <div class="card" style="border-left: 4px solid #38bdf8;">
+            <h3 class="card-title">✂️ ロール・端材 板取り計算</h3>
+            <div style="background:#f8fafc; padding:10px; border-radius:6px; margin-bottom:12px; border:1px solid #e2e8f0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <label style="font-size:12px; font-weight:bold; color:#1e293b;">📦 手持ちの材料 <span style="font-weight:normal; font-size:10px; color:#64748b;">(定尺や端材)</span></label>
+                    <button onclick="addStockRow()" style="background:#3b82f6; color:white; border:none; border-radius:4px; padding:4px 10px; font-size:10px; font-weight:bold;">➕ 元材追加</button>
+                </div>
+                <div id="stock-list"></div>
+            </div>
+            <div style="background:#f8fafc; padding:10px; border-radius:6px; margin-bottom:10px; border:1px solid #e2e8f0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <label style="font-size:12px; font-weight:bold; color:#1e293b;">📏 切り出したい寸法</label>
+                    <button onclick="addCutRow()" style="background:#10b981; color:white; border:none; border-radius:4px; padding:4px 10px; font-size:10px; font-weight:bold;">➕ 寸法追加</button>
+                </div>
+                <div id="cut-list"></div>
+            </div>
+            <div class="result-card" style="padding:10px;">
+                <div style="font-size:12px; margin-bottom:5px; color:#cbd5e1;">無駄なし切り出し結果:</div>
+                <div id="res_cut_text" style="font-size:14px; font-weight:bold; line-height:1.6;"></div>
+            </div>
+        </div>
+
+        <div class="card" style="border-left: 4px solid #facc15;">
+            <h3 class="card-title">📐 変形部屋 面積計算</h3>
+            <div class="st-box" style="margin-bottom:10px;">
+                <label>部屋の形</label>
+                <select id="t_shape_type" onchange="changeShapeUI()">
+                    <option value="lshape">L字型の部屋</option>
+                    <option value="triangle">三角形の部屋</option>
+                    <option value="trapezoid">台形の部屋</option>
+                </select>
+            </div>
+            <div id="shape-inputs" class="grid-2"></div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div class="res-row" style="border:none; padding:0;">
+                    <span>面積</span>
+                    <div><span class="res-val" id="res_shape_area">0.00</span><span class="res-unit">m²</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="border-left: 4px solid #10b981;">
+            <h3 class="card-title">🌀 回り階段(三角段) シート寸法</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>階段の幅 (mm)</label><input type="number" id="t_w_stair" value="900" oninput="calcWinder()"></div>
+                <div class="st-box">
+                    <label>回り方</label>
+                    <select id="t_w_type" onchange="calcWinder()">
+                        <option value="2">2段廻り (90度を2分割)</option>
+                        <option value="3" selected>3段廻り (90度を3分割)</option>
+                        <option value="4">4段廻り (180度を4分割)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div style="font-size:11px; color:#cbd5e1; margin-bottom:4px;">1段あたりに必要な長尺シート枠 (目安)</div>
+                <div class="res-row" style="border:none; padding:0;">
+                    <span style="font-size:13px;">切出し角材サイズ</span>
+                    <div><span class="res-val" id="res_winder_box">0 × 0</span><span class="res-unit">mm</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">🔄 面積の単位変換</h3>
+            <div class="grid-3">
+                <div class="st-box"><label>平米 (m²)</label><input type="number" id="t_heibei" placeholder="0" oninput="convArea('m2'); autoSave();"></div>
+                <div class="st-box"><label>坪</label><input type="number" id="t_tsubo" placeholder="0" oninput="convArea('tsubo'); autoSave();"></div>
+                <div class="st-box"><label>帖 (畳)</label><input type="number" id="t_jo" placeholder="0" oninput="convArea('jo'); autoSave();"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">🧵 溶接棒・両面テープ 巻数計算</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>施工の総延長 (m)</label><input type="number" id="t_tape_len" value="0" oninput="calcTape(); autoSave();"></div>
+                <div class="st-box"><label>1巻の長さ (m)</label><input type="number" id="t_tape_roll" value="50" oninput="calcTape(); autoSave();"></div>
+            </div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div class="res-row" style="border:none; padding:0;"><span>必要数 (切り上げ)</span><div><span class="res-val" id="res_tape">0</span><span class="res-unit">巻</span></div></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">⏱️ 糊(ボンド)塗布量＆タイムナビ</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>施工面積 (m²)</label><input type="number" id="t_bond_area" value="0" oninput="calcBondNavi(); autoSave();"></div>
+                <div class="st-box"><label>季節・気温</label><select id="t_bond_temp" onchange="calcBondNavi(); autoSave();"><option value="summer">夏場 (25℃〜)</option><option value="spring" selected>春秋 (15〜25℃)</option><option value="winter">冬場 (〜15℃)</option></select></div>
+                <div class="st-box" style="grid-column: span 2;"><label>糊の種類</label><select id="t_bond_type" onchange="calcBondNavi(); autoSave();"><option value="acrylic">アクリル樹脂系 (汎用・CF等)</option><option value="urethane">ウレタン樹脂系 (耐水・長尺等)</option><option value="epoxy">エポキシ樹脂系 (強力・屋外等)</option></select></div>
+            </div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div class="res-row"><span>目安塗布量</span><div><span class="res-val" id="res_bond_kg">0.0</span><span class="res-unit">kg</span></div></div>
+                <div class="res-row" style="border:none; padding-bottom:0; flex-direction:column; align-items:flex-start;"><span style="font-size:12px; color:#cbd5e1; margin-bottom:4px;">⏱️ オープンタイムの目安</span><div style="color:#38bdf8; font-weight:bold; font-size:16px;" id="res_bond_time">待ち: 10〜15分 / 貼付可能: 40分</div></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 class="card-title">💰 ざっくり見積もり電卓</h3>
+            <div class="grid-2">
+                <div class="st-box"><label>施工面積 (m²)</label><input type="number" id="t_est_area" value="0" oninput="calcEst(); autoSave();"></div>
+                <div class="st-box"><label>材料単価 (円/m²)</label><input type="number" id="t_est_mat" value="3000" oninput="calcEst(); autoSave();"></div>
+                <div class="st-box"><label>施工単価 (円/m²)</label><input type="number" id="t_est_work" value="1500" oninput="calcEst(); autoSave();"></div>
+                <div class="st-box"><label>諸経費など (円)</label><input type="number" id="t_est_other" value="5000" oninput="calcEst(); autoSave();"></div>
+            </div>
+            <div class="result-card" style="margin-top:10px; padding:10px;">
+                <div class="res-row" style="border:none; padding:0;"><span>概算合計 (税抜)</span><div><span class="res-val" id="res_est_total">0</span><span class="res-unit">円</span></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal">
+    <img id="save-img" src="">
+    <div style="display:flex; gap:10px; margin-bottom:20px;">
+        <button id="close-btn" style="background:#475569;">閉じる</button>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
