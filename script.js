@@ -130,50 +130,67 @@
         const steps    = Number(document.getElementById('s_steps').value)        || 0;
         const tread    = Number(document.getElementById('s_tread').value)        || 0;
         const riser    = Number(document.getElementById('s_riser').value)        || 0;
-        const sheetW   = Number(document.getElementById('s_sheet').value)        || 1820;
+        const sheetW   = Number(document.getElementById('s_sheet').value)        || 1840;
         const noseLen  = Number(document.getElementById('s_nose').value)         || 2000;
         const cutMode  = document.getElementById('s_cut_mode').value;
         const sasaraSteps  = Number(document.getElementById('s_sasara_steps').value)  || 1;
         const sasaraStrips = Number(document.getElementById('s_sasara_strips').value) || 1;
 
-        const stepDepth = tread + riser; // 1段あたりのシート使用量 (踏み面+蹴込み)
+        const stepDepth = tread + riser; // 踏み面 + 蹴込み (mm)
+        const MAX_ROLL  = 9000;          // 1本あたり最大9m (mm単位)
         let stairSheetM = 0;
-        let details = [];
+        let danDetail   = '-';
+
+        const rollsToText = lines => lines.length > 0 ? lines.join(' ＋ ') : '-';
+
+        // 段数をN等分し、各ピースの長さを返すヘルパー
+        // 余りが出る場合は先頭ピースに1段ずつ振り分けて均等化
+        function splitSteps(totalSteps, N, depth) {
+            const base  = Math.floor(totalSteps / N);
+            const extra = totalSteps % N; // 先頭 extra 本は (base+1)段
+            const lines = [];
+            if (extra > 0)          lines.push(`${((base + 1) * depth / 1000).toFixed(2)}m × ${extra}本`);
+            if (N - extra > 0)      lines.push(`${(base * depth / 1000).toFixed(2)}m × ${N - extra}本`);
+            return lines;
+        }
 
         if (cutMode === 'nagate') {
-            // 長手取り: シートの長さ方向を階段方向に流す。1段あたり stepDepth mm 消費
             stairSheetM = (steps * stepDepth) / 1000;
-            details.push(`階段(長手): ${steps}段×${stepDepth}mm = ${stairSheetM.toFixed(2)}m`);
+            if (steps > 0 && stepDepth > 0) {
+                const N     = Math.max(1, Math.ceil(steps * stepDepth / MAX_ROLL));
+                danDetail   = rollsToText(splitSteps(steps, N, stepDepth));
+            }
         } else {
-            // 横取り: シートの幅 (sheetW) から (踏み面+蹴込み) 幅の帯を取る
-            // 1回のカットで取れる段数 = floor(sheetW / stepDepth)
-            // カット1回分の長さ = stair width (s_width)
+            // 横取り: シートの幅 (sheetW) から stepDepth 幅の帯を取る
             const piecesPerCut = stepDepth > 0 ? Math.floor(sheetW / stepDepth) : 0;
-            if (piecesPerCut > 0) {
+            if (piecesPerCut > 0 && width > 0) {
                 const cutsNeeded = Math.ceil(steps / piecesPerCut);
-                stairSheetM = (cutsNeeded * width) / 1000;
-                details.push(`階段(横取): ${sheetW}÷${stepDepth}=${piecesPerCut}枚/切, ${cutsNeeded}切×${width}mm = ${stairSheetM.toFixed(2)}m`);
-            } else {
-                details.push('シート幅が不足');
+                stairSheetM      = (cutsNeeded * width) / 1000;
+                const N          = Math.max(1, Math.ceil(cutsNeeded * width / MAX_ROLL));
+                danDetail        = rollsToText(splitSteps(cutsNeeded, N, width));
+            } else if (stepDepth > 0) {
+                danDetail = 'シート幅が不足';
             }
         }
 
         // 踊り場・その他の長さ → そのまま加算
         let odoriM = 0;
+        let odoriLines = [];
         document.querySelectorAll('.odori-row').forEach(r => {
             const len = Number(r.querySelector('.o_m').value)   || 0;
             const qty = Number(r.querySelector('.o_qty').value)  || 0;
             const mem = r.querySelector('.o_memo').value;
             if (len > 0 && qty > 0) {
-                const partM = len * qty;
-                odoriM += partM;
-                details.push(`${mem || '踊り場他'}: ${len}m×${qty} = ${partM.toFixed(2)}m`);
+                odoriM += len * qty;
+                odoriLines.push(`${mem ? mem + ': ' : ''}${len}m × ${qty}本`);
             }
         });
+        const odoriDetail = odoriLines.length > 0 ? odoriLines.join(' / ') : '-';
 
         const totalM = stairSheetM + odoriM;
         document.getElementById('res_sheet').innerText = totalM.toFixed(2);
-        document.getElementById('res_sheet_detail').innerText = details.join(' / ');
+        document.getElementById('res_dan_detail').innerText = danDetail;
+        document.getElementById('res_odori_detail').innerText = odoriDetail;
 
         // ノンスリップ: 1本の定尺から何本取れるか
         const piecesPerNose = width > 0 ? Math.floor(noseLen / width) : 0;
@@ -193,8 +210,9 @@
         const sheet  = document.getElementById('res_sheet').innerText;
         const nose   = document.getElementById('res_nose').innerText;
         const sasara = document.getElementById('res_sasara').innerText;
-        const detail = document.getElementById('res_sheet_detail').innerText;
-        const text = `【階段・長尺シート 計算結果】\n長尺シート: ${sheet}m\nノンスリップ: ${nose}本\nササラ巾木: ${sasara}枚\n${detail ? '内訳: ' + detail : ''}`.trim();
+        const dan    = document.getElementById('res_dan_detail').innerText;
+        const odori  = document.getElementById('res_odori_detail').innerText;
+        const text = `【階段・長尺シート 計算結果】\n長尺シート 合計: ${sheet}m\n  段:    ${dan}\n  踊り場: ${odori}\nノンスリップ: ${nose}本\nササラ巾木: ${sasara}枚`.trim();
         navigator.clipboard.writeText(text).then(() => alert('コピーしました！')).catch(() => alert('コピーに失敗しました'));
     }
 
